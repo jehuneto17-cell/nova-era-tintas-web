@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { Shell } from "@/components/Shell";
 import { Icon } from "@/components/Icon";
 import { EASE_OUT } from "@/components/ui";
-import { subscribePedido } from "@/lib/pedidos";
+import { subscribePedido, pedidoTotal } from "@/lib/pedidos";
 import { brl } from "@/lib/store";
 import type { Pedido } from "@/lib/types";
 
@@ -16,10 +16,6 @@ const STEPS = [
   "Se aprovado, seu pedido seguirá para separação",
   "Em caso de rejeição, você pode enviar novamente",
 ];
-
-function pedidoTotal(p: Pedido) {
-  return p.itens.reduce((s, i) => s + i.preco * i.qtd, 0) + p.frete;
-}
 
 function formatDateTime(iso: string | undefined) {
   if (!iso) return "-";

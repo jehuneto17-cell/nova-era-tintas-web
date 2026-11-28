@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Shell } from "@/components/Shell";
 import { EASE_OUT, PrimaryButton } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { subscribePedidosDoCliente } from "@/lib/pedidos";
+import { subscribePedidosDoCliente, pedidoTotal } from "@/lib/pedidos";
 import { brl } from "@/lib/store";
 import type { Pedido, PedidoEstado } from "@/lib/types";
 
@@ -47,10 +47,6 @@ function formatDate(iso: string) {
     "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
   ];
   return `${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`;
-}
-
-function pedidoTotal(p: Pedido) {
-  return p.itens.reduce((s, i) => s + i.preco * i.qtd, 0) + p.frete;
 }
 
 function pedidoDescricao(p: Pedido) {

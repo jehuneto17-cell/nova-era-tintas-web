@@ -10,24 +10,17 @@ import { Icon } from "@/components/Icon";
 import { EASE_OUT, PrimaryButton, QtyStepper, SecondaryButton } from "@/components/ui";
 import { brl, useStore, type CartLine } from "@/lib/store";
 import { buscarCupomValido } from "@/lib/cupons";
-import type { Cupom } from "@/lib/types";
 import { otimizar } from "@/lib/cloudinary";
 
 /** Screen 3 — Carrinho. */
 export default function CarrinhoPage() {
   const router = useRouter();
-  const { items, setQty, removeItem, resetCart, subtotal } = useStore();
-  const [coupon, setCoupon] = useState<Cupom | null>(null);
+  const { items, setQty, removeItem, resetCart, subtotal, cupom: coupon, setCupom: setCoupon, desconto: discount } = useStore();
   const [couponInput, setCouponInput] = useState("");
   const [couponFocused, setCouponFocused] = useState(false);
   const [couponError, setCouponError] = useState(false);
   const [applying, setApplying] = useState(false);
 
-  const discount = coupon
-    ? coupon.tipo === "%"
-      ? subtotal * (coupon.valor / 100)
-      : Math.min(coupon.valor, subtotal)
-    : 0;
   const total = Math.max(0, subtotal - discount);
 
   async function applyCoupon() {

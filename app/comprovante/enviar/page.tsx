@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -7,17 +8,13 @@ import Image from "next/image";
 import { Shell } from "@/components/Shell";
 import { Modal } from "@/components/Modal";
 import { EASE_OUT, Spinner } from "@/components/ui";
-import { subscribePedido, enviarComprovante } from "@/lib/pedidos";
+import { subscribePedido, enviarComprovante, pedidoTotal, pagamentoBloqueado } from "@/lib/pedidos";
 import { useAuth } from "@/lib/auth";
 import { brl } from "@/lib/store";
 import { uploadImage } from "@/lib/cloudinary";
 import type { Pedido } from "@/lib/types";
 
 const MAX_SIZE = 5 * 1024 * 1024;
-
-function pedidoTotal(p: Pedido) {
-  return p.itens.reduce((s, i) => s + i.preco * i.qtd, 0) + p.frete;
-}
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -119,6 +116,19 @@ function EnviarComprovante() {
       <Shell>
         <div style={{ padding: "120px 0", textAlign: "center", fontFamily: "var(--font-manrope), sans-serif", color: "#999999" }}>
           Pedido não encontrado.
+        </div>
+      </Shell>
+    );
+  }
+
+  if (pedido && pagamentoBloqueado(pedido)) {
+    return (
+      <Shell>
+        <div style={{ padding: "120px 0", textAlign: "center", fontFamily: "var(--font-manrope), sans-serif", color: "#666666" }}>
+          {pedido.estado === "em_negociacao"
+            ? "A loja ainda está conferindo seu pedido. Você poderá enviar o comprovante depois que o pagamento for liberado."
+            : "Este pedido não está mais aguardando pagamento."}{" "}
+          <Link href={`/pedidos/${pedido.id}`}>Ver pedido</Link>
         </div>
       </Shell>
     );

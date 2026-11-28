@@ -142,9 +142,9 @@ export default function PedidoDetalhePage() {
   const style = ESTADO_STYLE[estado];
 
   const subtotal = pedido.itens.reduce((s, i) => s + i.preco * i.qtd, 0);
-  const total = subtotal + pedido.frete;
+  const total = subtotal + pedido.frete - (pedido.desconto ?? 0);
 
-  const showPagar = estado === "em_negociacao" || estado === "aguardando_pagamento";
+  const showPagar = estado === "aguardando_pagamento";
   const showRastrear = estado === "pago" || estado === "separacao" || estado === "enviado";
   const showAvaliar = estado === "entregue";
 
@@ -603,6 +603,7 @@ export default function PedidoDetalhePage() {
                   }}
                 >
                   <SummaryLine label="Subtotal" value={brl(subtotal)} border />
+                  {(pedido.desconto ?? 0) > 0 && <SummaryLine label={`Cupom ${pedido.cupom ?? ""}`} value={`-${brl(pedido.desconto ?? 0)}`} valueColor="#2E9222" border />}
                   <SummaryLine label="Frete" value={pedido.frete > 0 ? brl(pedido.frete) : "Grátis"} valueColor={pedido.frete > 0 ? "#012418" : "#2E9222"} />
                   <div
                     style={{

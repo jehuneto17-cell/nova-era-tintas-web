@@ -105,6 +105,8 @@ export interface Pedido {
   criadoEm: string;
   itens: PedidoItem[];
   frete: number;
+  desconto?: number; // R$ abatido por cupom no fechamento do pedido
+  cupom?: string; // código do cupom usado
   endereco: string;
   enderecoMudou: boolean;
   historico: PedidoHistoricoEntrada[];

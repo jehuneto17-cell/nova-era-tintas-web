@@ -126,7 +126,10 @@ estado: "em_negociacao" | "aguardando_pagamento" | "aguardando_confirmacao"
 itens: { produtoId, nome, variacao, qtd, preco }[]
 historico: { estado, quando, quem, observacao? }[]
 comprovanteUrl?, comprovanteEnviadoEm?, valorComprovante?
+desconto?, cupom?   // R$ do cupom e código; total = itens + frete - desconto (use pedidoTotal de lib/pedidos.ts)
 ```
+Fluxo de compra: carrinho (cupom fica no useStore) → /checkout → /confirmacao (cria o pedido) → /pagamento?id= → /comprovante/enviar?id=.
+Estado inicial: `estoqueCobrePedido` (lib/pedidos.ts) — com estoque para todos os itens nasce `aguardando_pagamento`; senão `em_negociacao` e a loja libera no painel. Pagamento/comprovante ficam bloqueados (`pagamentoBloqueado`) em em_negociacao/cancelado/expirado. O estoque baixa quando o painel aprova o comprovante (conferencia, mesma gravação). Tintometria (`todasCores`): o item do carrinho/pedido guarda `"<cor escolhida>|<volume>"` (não `__todas__`), e não controla estoque.
 O `historico` é append-only: registre cada transição de estado.
 
 ### Outros

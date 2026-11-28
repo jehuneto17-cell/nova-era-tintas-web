@@ -143,7 +143,8 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
   const corSelecionadaPaleta = paleta.find((c) => c.id === corPaletaId);
   const selectedCor = produto?.todasCores ? corSelecionadaPaleta?.nome : produto?.cores[colorIdx]?.nome;
   const selectedVolume = produto?.volumes[volumeIdx];
-  const chaveCor = produto?.todasCores ? CHAVE_TODAS_CORES : selectedCor;
+  const ehItem = !!produto && !produto.todasCores && produto.cores.length === 0; // produto tipo item não tem cor
+  const chaveCor = produto?.todasCores ? CHAVE_TODAS_CORES : ehItem ? "__item__" : selectedCor;
   const variacaoChave = chaveCor && selectedVolume ? `${chaveCor}|${selectedVolume}` : null;
   const variacao = produto && variacaoChave ? produto.variacoes[variacaoChave] : undefined;
   const fotoVariacao = variacao?.foto ?? (produto ? produto.variacoes[`__item__|${selectedVolume}`]?.foto : undefined);
@@ -165,14 +166,15 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
   }
 
   function add() {
-    if (!produto || !variacao || !variacaoChave) return;
+    if (!produto || !variacao || !variacaoChave || (produto.todasCores && !selectedCor)) return;
     const temDesconto = desc > 0;
     addItem(
       {
         produtoId: produto.id,
-        variacao: variacaoChave,
+        // Tintometria: guarda a cor escolhida no lugar de __todas__ (cada cor vira uma linha e a loja sabe o que tingir).
+        variacao: produto.todasCores ? `${selectedCor}|${selectedVolume}` : variacaoChave,
         title: produto.nome,
-        specs: `Cor: ${selectedCor} | Volume: ${selectedVolume}`,
+        specs: ehItem ? `${selectedVolume}` : `Cor: ${selectedCor} | Volume: ${selectedVolume}`,
         price: precoAVista(produto, variacao),
         oldPrice: temDesconto ? variacao.preco : null,
         shot: produto.nome.split(" ")[0],
@@ -238,6 +240,7 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
   }
 
   const canAdd = !!variacao && variacao.ativo && (produto.todasCores || variacao.estoque > 0);
+  const precisaCor = canAdd && !!produto.todasCores && !selectedCor;
 
   return (
     <Shell
@@ -534,8 +537,8 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
           </div>
 
           <div style={{ marginBottom: 12 }}>
-            <PrimaryButton onClick={add} disabled={!canAdd}>
-              {!canAdd ? "Indisponível" : added ? "Adicionado ao carrinho!" : "Adicionar ao Carrinho"}
+            <PrimaryButton onClick={add} disabled={!canAdd || precisaCor}>
+              {precisaCor ? "Escolha uma cor" : !canAdd ? "Indisponível" : added ? "Adicionado ao carrinho!" : "Adicionar ao Carrinho"}
             </PrimaryButton>
           </div>
 

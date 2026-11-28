@@ -135,8 +135,8 @@ function Atualizado() {
 
   const subtotalAnterior = itensAnteriores.reduce((s, it) => s + it.preco * it.qtd, 0);
   const subtotal = pedido.itens.reduce((s, i) => s + i.preco * i.qtd, 0);
-  const totalAnterior = subtotalAnterior + (edicao.freteAnterior ?? pedido.frete);
-  const total = subtotal + pedido.frete;
+  const totalAnterior = subtotalAnterior + (edicao.freteAnterior ?? pedido.frete) - (pedido.desconto ?? 0);
+  const total = subtotal + pedido.frete - (pedido.desconto ?? 0);
   const diff = total - totalAnterior;
   const ultima = pedido.historico[pedido.historico.length - 1];
 

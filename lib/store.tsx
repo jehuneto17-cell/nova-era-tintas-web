@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { descontoDoCupom } from "./cupons";
+import type { Cupom } from "./types";
 
 export type CartLine = {
   produtoId: string;
@@ -19,6 +21,9 @@ type StoreValue = {
   cartCount: number;
   subtotal: number;
   favorites: string[];
+  cupom: Cupom | null;
+  desconto: number;
+  setCupom: (cupom: Cupom | null) => void;
   addItem: (line: Omit<CartLine, "qty">, qty?: number) => void;
   setQty: (produtoId: string, variacao: string, next: number) => void;
   removeItem: (produtoId: string, variacao: string) => void;
@@ -37,6 +42,7 @@ function lineKey(produtoId: string, variacao: string) {
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartLine[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
+  const [cupom, setCupom] = useState<Cupom | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -80,6 +86,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       cartCount,
       subtotal,
       favorites,
+      cupom,
+      desconto: descontoDoCupom(cupom, subtotal),
+      setCupom,
       addItem: (line, qty = 1) =>
         setItems((prev) => {
           const key = lineKey(line.produtoId, line.variacao);
@@ -105,13 +114,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setItems((prev) =>
           prev.filter((p) => lineKey(p.produtoId, p.variacao) !== lineKey(produtoId, variacao)),
         ),
-      resetCart: () => setItems([]),
+      resetCart: () => {
+        setItems([]);
+        setCupom(null);
+      },
       toggleFavorite: (produtoId) =>
         setFavorites((prev) =>
           prev.includes(produtoId) ? prev.filter((id) => id !== produtoId) : [...prev, produtoId],
         ),
     };
-  }, [items, favorites]);
+  }, [items, favorites, cupom]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

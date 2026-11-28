@@ -11,6 +11,7 @@ import {
   type Unsubscribe,
 } from "firebase/firestore";
 import { db } from "./firebase";
+import { getProduto } from "./produtos";
 import type { Pedido, PedidoEstado, PedidoItem } from "./types";
 
 function toPedido(id: string, data: Record<string, unknown>): Pedido {
@@ -24,6 +25,8 @@ function toPedido(id: string, data: Record<string, unknown>): Pedido {
     criadoEm: (data.criadoEm as string) ?? "",
     itens: (data.itens as PedidoItem[]) ?? [],
     frete: (data.frete as number) ?? 0,
+    desconto: data.desconto as number | undefined,
+    cupom: data.cupom as string | undefined,
     endereco: (data.endereco as string) ?? "",
     enderecoMudou: (data.enderecoMudou as boolean) ?? false,
     historico: (data.historico as Pedido["historico"]) ?? [],
@@ -65,22 +68,54 @@ export interface NovoPedidoInput {
   telefone: string;
   itens: PedidoItem[];
   frete: number;
+  desconto?: number;
+  cupom?: string;
   endereco: string;
   enderecoMudou: boolean;
 }
 
-/** Cria um pedido novo com estado inicial "em_negociacao", como o app do cliente deve fazer. */
-export async function criarPedido(input: NovoPedidoInput): Promise<string> {
+/** Total a pagar: itens + frete - desconto do cupom. */
+export function pedidoTotal(p: Pedido): number {
+  return p.itens.reduce((s, i) => s + i.preco * i.qtd, 0) + p.frete - (p.desconto ?? 0);
+}
+
+/**
+ * Todos os itens têm estoque cadastrado para a quantidade pedida? (lido agora do banco)
+ * Tintometria (todasCores) não controla estoque por cor: basta a variação estar ativa.
+ * Em erro de leitura responde false, e o pedido cai na conferência da loja.
+ */
+export async function estoqueCobrePedido(itens: PedidoItem[]): Promise<boolean> {
+  try {
+    const produtos = await Promise.all(itens.map((i) => getProduto(i.produtoId)));
+    return itens.every((item, n) => {
+      const produto = produtos[n];
+      // Tintometria: o item guarda "Cor escolhida|Volume"; a variação do produto é "__todas__|Volume".
+      const chave = produto?.todasCores ? `__todas__|${item.variacao.split("|")[1]}` : item.variacao;
+      const variacao = produto?.variacoes[chave];
+      if (!produto || !variacao?.ativo) return false;
+      return produto.todasCores === true || variacao.estoque >= item.qtd;
+    });
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Cria um pedido novo. Com estoque para tudo nasce "aguardando_pagamento" (cliente já paga);
+ * sem estoque nasce "em_negociacao" e espera a loja liberar.
+ */
+export async function criarPedido(input: NovoPedidoInput, estado: PedidoEstado): Promise<string> {
   const agora = new Date().toISOString();
   const docRef = await addDoc(collection(db, "pedidos"), {
     ...input,
-    estado: "em_negociacao" satisfies PedidoEstado,
+    estado,
     criadoEm: agora,
     historico: [
       {
-        estado: "em_negociacao",
+        estado,
         quando: agora,
         quem: input.cliente,
+        ...(estado === "aguardando_pagamento" ? { observacao: "Estoque disponível: pagamento liberado automaticamente" } : {}),
       },
     ],
   });
@@ -121,4 +156,9 @@ export async function cancelarPedido(pedidoId: string, quem: string): Promise<vo
       observacao: "Cancelado pelo cliente",
     }),
   });
+}
+
+/** Pedido ainda não liberado pela loja (ou encerrado): não pode pagar nem mandar comprovante. */
+export function pagamentoBloqueado(p: Pedido): boolean {
+  return p.estado === "em_negociacao" || p.estado === "cancelado" || p.estado === "expirado";
 }

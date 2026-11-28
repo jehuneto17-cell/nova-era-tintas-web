@@ -7,10 +7,10 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Shell } from "@/components/Shell";
 import { Steps } from "@/components/Steps";
 import { EASE_OUT, SecondaryButton } from "@/components/ui";
-import { brl, useStore } from "@/lib/store";
+import { brl } from "@/lib/store";
 import { usePagamento } from "@/lib/hooks";
-
-type CheckoutData = { endereco: string; frete: number; enderecoMudou: boolean };
+import { pagamentoBloqueado, pedidoTotal, subscribePedido } from "@/lib/pedidos";
+import type { Pedido } from "@/lib/types";
 
 /** Screen 5 — Pagamento PIX. */
 export default function PagamentoPage() {
@@ -25,30 +25,17 @@ function Pagamento() {
   const router = useRouter();
   const params = useSearchParams();
   const pedidoId = params.get("id");
-  const { items, subtotal } = useStore();
   const pagamento = usePagamento();
   const [tab, setTab] = useState<"qr" | "copy">("qr");
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [toast, setToast] = useState(false);
-  const [checkoutData, setCheckoutData] = useState<CheckoutData | null>(null);
+  const [pedido, setPedido] = useState<Pedido | null | undefined>(undefined);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    function readCheckoutData() {
-      try {
-        const raw = sessionStorage.getItem("net_checkout");
-        return raw ? (JSON.parse(raw) as CheckoutData) : null;
-      } catch {
-        // sessionStorage indisponível — segue sem dados de checkout
-        return null;
-      }
-    }
-    // Lido via microtask (callback), seguindo o padrão "subscribe/callback"
-    // recomendado pela regra react-hooks/set-state-in-effect.
-    Promise.resolve(readCheckoutData()).then((data) => {
-      if (data) setCheckoutData(data);
-    });
-  }, []);
+    if (!pedidoId) return;
+    return subscribePedido(pedidoId, setPedido);
+  }, [pedidoId]);
 
   const prazoHoras = pagamento?.pix_prazo_horas;
   useEffect(() => {
@@ -73,8 +60,11 @@ function Pagamento() {
   const ss = String(totalSeconds % 60).padStart(2, "0");
   const expired = pagamento ? secondsLeft === 0 : false;
 
-  const freteValor = checkoutData?.frete ?? 0;
-  const total = subtotal + freteValor;
+  const itens = pedido?.itens ?? [];
+  const subtotal = itens.reduce((s, i) => s + i.preco * i.qtd, 0);
+  const freteValor = pedido?.frete ?? 0;
+  const desconto = pedido?.desconto ?? 0;
+  const total = pedido ? pedidoTotal(pedido) : 0;
 
   function copyKey() {
     if (!pagamento?.pix_chave) return;
@@ -82,6 +72,29 @@ function Pagamento() {
     setToast(true);
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(false), 2000);
+  }
+
+  if (!pedidoId || pedido === null || pedido === undefined) {
+    return (
+      <Shell>
+        <div style={{ padding: "120px 0", textAlign: "center", fontFamily: "var(--font-manrope), sans-serif", color: "#999999" }}>
+          {pedido === undefined && pedidoId ? "Carregando pedido..." : <>Pedido não encontrado. <Link href="/pedidos">Ver meus pedidos</Link></>}
+        </div>
+      </Shell>
+    );
+  }
+
+  if (pagamentoBloqueado(pedido)) {
+    return (
+      <Shell>
+        <div style={{ padding: "120px 0", textAlign: "center", fontFamily: "var(--font-manrope), sans-serif", color: "#666666" }}>
+          {pedido.estado === "em_negociacao"
+            ? "A loja ainda está conferindo seu pedido. O pagamento via PIX é liberado logo depois."
+            : "Este pedido não está mais aguardando pagamento."}{" "}
+          <Link href={`/pedidos/${pedido.id}`}>Ver pedido</Link>
+        </div>
+      </Shell>
+    );
   }
 
   return (
@@ -467,7 +480,7 @@ function Pagamento() {
               marginBottom: 16,
             }}
           >
-            {items.map((i) => (
+            {itens.map((i) => (
               <div key={`${i.produtoId}::${i.variacao}`} style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
                 <span
                   style={{
@@ -477,7 +490,7 @@ function Pagamento() {
                     color: "#012418",
                   }}
                 >
-                  {i.title} x{i.qty}
+                  {i.nome} x{i.qtd}
                 </span>
                 <span
                   style={{
@@ -488,7 +501,7 @@ function Pagamento() {
                     flex: "none",
                   }}
                 >
-                  {brl(i.price * i.qty)}
+                  {brl(i.preco * i.qtd)}
                 </span>
               </div>
             ))}
@@ -514,12 +527,13 @@ function Pagamento() {
                 color: "#012418",
               }}
             >
-              {checkoutData?.endereco || "Endereço não informado"}
+              {pedido?.endereco || "Endereço não informado"}
             </div>
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <SmallRow label="Subtotal" value={brl(subtotal)} border />
+            {desconto > 0 && <SmallRow label={`Cupom ${pedido?.cupom ?? ""}`} value={`-${brl(desconto)}`} valueColor="#2E9222" border />}
             <SmallRow
               label="Frete"
               value={freteValor > 0 ? brl(freteValor) : "Grátis"}

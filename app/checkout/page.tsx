@@ -16,7 +16,7 @@ const PICKUP_COST = 0;
 /** Screen 4 — Checkout. */
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items, subtotal } = useStore();
+  const { items, subtotal, cupom, desconto } = useStore();
   const { cliente } = useAuth();
   const frete = useFrete();
   const loja = useLoja();
@@ -33,7 +33,7 @@ export default function CheckoutPage() {
   const freteValor = frete?.valor ?? 0;
   const freteGratisAcima = frete?.gratis_acima ?? Infinity;
   const shipCost = shipKey === "pickup" ? PICKUP_COST : subtotal >= freteGratisAcima ? 0 : freteValor;
-  const total = subtotal + shipCost;
+  const total = subtotal - desconto + shipCost;
 
   const selectedAddress = enderecos.find((e) => e.id === addressId) ?? null;
   const canSubmit = items.length > 0 && (shipKey === "pickup" || !!selectedAddress) && !submitting;
@@ -53,7 +53,7 @@ export default function CheckoutPage() {
     } catch {
       // sessionStorage indisponível — segue mesmo assim
     }
-    setTimeout(() => router.push("/pagamento"), 400);
+    setTimeout(() => router.push("/confirmacao"), 400);
   }
 
   return (
@@ -366,6 +366,7 @@ export default function CheckoutPage() {
 
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <Row label="Subtotal" value={brl(subtotal)} border />
+            {desconto > 0 && <Row label={`Cupom ${cupom?.codigo ?? ""}`} value={`-${brl(desconto)}`} valueColor="#2E9222" border />}
             <Row
               label="Frete"
               value={shipCost > 0 ? brl(shipCost) : "Grátis"}

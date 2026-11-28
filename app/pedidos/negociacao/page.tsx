@@ -88,7 +88,7 @@ function Negociacao() {
   }
 
   const subtotal = pedido.itens.reduce((s, i) => s + i.preco * i.qtd, 0);
-  const total = subtotal + pedido.frete;
+  const total = subtotal + pedido.frete - (pedido.desconto ?? 0);
 
   return (
     <Shell>

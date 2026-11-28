@@ -10,7 +10,8 @@ import { Icon, type IconName } from "@/components/Icon";
 import { EASE_OUT, PrimaryButton, SecondaryButton } from "@/components/ui";
 import { brl, useStore, type CartLine } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
-import { criarPedido } from "@/lib/pedidos";
+import { criarPedido, estoqueCobrePedido } from "@/lib/pedidos";
+import { registrarUsoCupom } from "@/lib/cupons";
 import type { PedidoItem } from "@/lib/types";
 import { otimizar } from "@/lib/cloudinary";
 
@@ -20,6 +21,9 @@ const STAGES: { title: string; desc: string; state: "done" | "current" | "pendin
   { title: "Enviado", desc: "Você receberá um link de rastreamento", state: "pending", ic: "arrowRight" },
   { title: "Entregue", desc: "Seu pedido chegará na sua casa", state: "pending", ic: "home" },
 ];
+
+// Sem estoque para tudo, o 2º passo é a conferência da loja (ela libera o pagamento).
+const STAGE_CONFERENCIA = { title: "Conferência da Loja", desc: "A loja confere o pedido e libera o pagamento via PIX", state: "current", ic: "package" } as const;
 
 const PERKS: { icon: IconName; title: string; desc: string }[] = [
   { icon: "eye", title: "Acompanhe Online", desc: "Veja o status do seu pedido em tempo real" },
@@ -40,13 +44,15 @@ function gerarNumero() {
  */
 export default function ConfirmacaoPage() {
   const router = useRouter();
-  const { items, subtotal, resetCart } = useStore();
+  const { items, subtotal, cupom, desconto, resetCart } = useStore();
   const { user, cliente, loading: authLoading } = useAuth();
   const [toast, setToast] = useState(false);
   const [status, setStatus] = useState<"creating" | "done" | "error">("creating");
   const [pedidoId, setPedidoId] = useState<string | null>(null);
   const [numero, setNumero] = useState<string>("");
   const [frete, setFrete] = useState(0);
+  const [descontoPedido, setDescontoPedido] = useState(0);
+  const [liberado, setLiberado] = useState(false); // tinha estoque: já pode pagar
   const [confirmedItems, setConfirmedItems] = useState<CartLine[]>([]);
   const [confirmedSubtotal, setConfirmedSubtotal] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -88,20 +94,31 @@ export default function ConfirmacaoPage() {
     const numeroPedido = gerarNumero();
     const freteValor = checkoutData?.frete ?? 0;
 
-    criarPedido({
+    let comEstoque = false;
+    estoqueCobrePedido(itensPedido)
+      .then((ok) => {
+        comEstoque = ok;
+        return criarPedido({
       numero: numeroPedido,
       clienteId: cliente.id,
       cliente: cliente.nome,
       telefone: cliente.telefone,
       itens: itensPedido,
       frete: freteValor,
+      // Firestore não aceita campo undefined: só grava desconto/cupom se houver cupom.
+      ...(cupom && desconto > 0 ? { desconto, cupom: cupom.codigo } : {}),
       endereco: checkoutData?.endereco ?? "",
       enderecoMudou: checkoutData?.enderecoMudou ?? false,
-    })
+    }, ok ? "aguardando_pagamento" : "em_negociacao");
+      })
       .then((id) => {
         setPedidoId(id);
+        setLiberado(comEstoque);
         setNumero(numeroPedido);
         setFrete(freteValor);
+        setDescontoPedido(cupom ? desconto : 0);
+        // ponytail: contagem de usos feita pelo navegador; se as regras do Firestore bloquearem, o limite do cupom não é contado.
+        if (cupom) registrarUsoCupom(cupom.id).catch(() => {});
         setConfirmedItems(items);
         setConfirmedSubtotal(subtotal);
         setStatus("done");
@@ -152,7 +169,7 @@ export default function ConfirmacaoPage() {
     );
   }
 
-  const total = confirmedSubtotal + frete;
+  const total = confirmedSubtotal - descontoPedido + frete;
 
   return (
     <Shell>
@@ -301,6 +318,12 @@ export default function ConfirmacaoPage() {
             <FieldLabel>Frete</FieldLabel>
             <Value>{frete > 0 ? brl(frete) : "Grátis"}</Value>
           </div>
+          {descontoPedido > 0 && (
+            <div>
+              <FieldLabel>Desconto do cupom</FieldLabel>
+              <Value>-{brl(descontoPedido)}</Value>
+            </div>
+          )}
         </motion.div>
 
         <AnimatePresence>
@@ -337,7 +360,7 @@ export default function ConfirmacaoPage() {
           >
             Status do Pedido
           </h3>
-          {STAGES.map((st, i) => {
+          {(liberado ? STAGES : STAGES.map((st, i) => (i === 1 ? STAGE_CONFERENCIA : st))).map((st, i) => {
             const color = st.state === "done" ? "#2E9222" : st.state === "current" ? "#FFB703" : "#CCCCCC";
             const iconColor = st.state === "pending" ? "#666666" : "#FFFFFF";
             return (
@@ -499,13 +522,15 @@ export default function ConfirmacaoPage() {
 
         {/* Actions */}
         <div style={{ maxWidth: 400, margin: "40px auto 0", display: "flex", flexDirection: "column", gap: 12 }}>
-          <PrimaryButton onClick={() => router.push(pedidoId ? `/pagamento?id=${pedidoId}` : "/pagamento")}>
-            Pagar Agora
-          </PrimaryButton>
-          {pedidoId && (
-            <SecondaryButton borderColor="#0088B7" color="#0088B7" onClick={() => router.push(`/pedidos/${pedidoId}`)}>
+          {liberado && pedidoId && (
+            <PrimaryButton onClick={() => router.push(`/pagamento?id=${pedidoId}`)}>Pagar Agora</PrimaryButton>
+          )}
+          {liberado ? (
+            <SecondaryButton borderColor="#0088B7" color="#0088B7" onClick={() => router.push(pedidoId ? `/pedidos/${pedidoId}` : "/pedidos")}>
               Acompanhar Pedido
             </SecondaryButton>
+          ) : (
+            <PrimaryButton onClick={() => router.push(pedidoId ? `/pedidos/${pedidoId}` : "/pedidos")}>Acompanhar Pedido</PrimaryButton>
           )}
           <SecondaryButton borderColor="#E5E5E5" color="#012418" onClick={() => router.push("/produtos")}>
             Continuar Comprando

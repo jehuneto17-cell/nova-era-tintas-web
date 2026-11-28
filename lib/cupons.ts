@@ -1,4 +1,4 @@
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, doc, getDocs, increment, query, updateDoc, where } from "firebase/firestore";
 import { db } from "./firebase";
 import type { Cupom } from "./types";
 
@@ -33,4 +33,16 @@ export async function buscarCupomValido(codigo: string): Promise<Cupom | null> {
   if (snap.empty) return null;
   const cupom = toCupom(snap.docs[0].id, snap.docs[0].data());
   return cupomValido(cupom) ? cupom : null;
+}
+
+/** Desconto em R$ que o cupom dá sobre o subtotal (arredondado ao centavo). */
+export function descontoDoCupom(cupom: Cupom | null, subtotal: number): number {
+  if (!cupom) return 0;
+  const bruto = cupom.tipo === "%" ? subtotal * (cupom.valor / 100) : Math.min(cupom.valor, subtotal);
+  return Math.round(bruto * 100) / 100;
+}
+
+/** Conta +1 uso do cupom (para o limite de usos do painel). */
+export function registrarUsoCupom(cupomId: string): Promise<void> {
+  return updateDoc(doc(db, "cupons", cupomId), { usos: increment(1) });
 }
