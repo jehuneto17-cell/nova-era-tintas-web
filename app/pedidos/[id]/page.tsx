@@ -9,7 +9,7 @@ import { Modal } from "@/components/Modal";
 import { Placeholder } from "@/components/Placeholder";
 import { Icon } from "@/components/Icon";
 import { EASE_OUT } from "@/components/ui";
-import { subscribePedido } from "@/lib/pedidos";
+import { subscribePedido, FORMA_PAGAMENTO_LABEL } from "@/lib/pedidos";
 import { getProduto } from "@/lib/produtos";
 import { useWhatsapp } from "@/lib/hooks";
 import { brl } from "@/lib/store";
@@ -605,6 +605,10 @@ export default function PedidoDetalhePage() {
                   <SummaryLine label="Subtotal" value={brl(subtotal)} border />
                   {(pedido.desconto ?? 0) > 0 && <SummaryLine label={`Cupom ${pedido.cupom ?? ""}`} value={`-${brl(pedido.desconto ?? 0)}`} valueColor="#2E9222" border />}
                   <SummaryLine label="Frete" value={pedido.frete > 0 ? brl(pedido.frete) : "Grátis"} valueColor={pedido.frete > 0 ? "#012418" : "#2E9222"} />
+                  <SummaryLine
+                    label="Pagamento"
+                    value={`${FORMA_PAGAMENTO_LABEL[pedido.pagamento ?? "pix"]}${pedido.trocoPara ? ` · troco p/ ${brl(pedido.trocoPara)}` : ""}`}
+                  />
                   <div
                     style={{
                       display: "flex",

@@ -10,9 +10,9 @@ import { Icon, type IconName } from "@/components/Icon";
 import { EASE_OUT, PrimaryButton, SecondaryButton } from "@/components/ui";
 import { brl, useStore, type CartLine } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
-import { criarPedido, estoqueCobrePedido } from "@/lib/pedidos";
+import { criarPedido, estadoInicial, estoqueCobrePedido, FORMA_PAGAMENTO_LABEL } from "@/lib/pedidos";
 import { registrarUsoCupom } from "@/lib/cupons";
-import type { PedidoItem } from "@/lib/types";
+import type { FormaPagamento, PedidoEstado, PedidoItem } from "@/lib/types";
 import { otimizar } from "@/lib/cloudinary";
 
 const STAGES: { title: string; desc: string; state: "done" | "current" | "pending"; ic: IconName }[] = [
@@ -23,7 +23,10 @@ const STAGES: { title: string; desc: string; state: "done" | "current" | "pendin
 ];
 
 // Sem estoque para tudo, o 2º passo é a conferência da loja (ela libera o pagamento).
-const STAGE_CONFERENCIA = { title: "Conferência da Loja", desc: "A loja confere o pedido e libera o pagamento via PIX", state: "current", ic: "package" } as const;
+const STAGE_CONFERENCIA = { title: "Conferência da Loja", desc: "A loja confere o pedido e responde em breve", state: "current", ic: "package" } as const;
+
+// Paga na entrega/retirada e tinha estoque: o pedido já vai para separação.
+const STAGE_SEPARACAO = { title: "Em Separação", desc: "Você paga na entrega ou na retirada", state: "current", ic: "package" } as const;
 
 const PERKS: { icon: IconName; title: string; desc: string }[] = [
   { icon: "eye", title: "Acompanhe Online", desc: "Veja o status do seu pedido em tempo real" },
@@ -31,7 +34,15 @@ const PERKS: { icon: IconName; title: string; desc: string }[] = [
   { icon: "phone", title: "Entre em Contato", desc: "Tem dúvidas? Estamos aqui para ajudar" },
 ];
 
-type CheckoutData = { endereco: string; frete: number; enderecoMudou: boolean };
+type CheckoutData = {
+  endereco: string;
+  frete: number;
+  enderecoMudou: boolean;
+  retirada?: boolean;
+  pagamento?: FormaPagamento;
+  trocoPara?: number;
+  observacoes?: string;
+};
 
 function gerarNumero() {
   return `#PED${Math.floor(100000 + Math.random() * 900000)}`;
@@ -52,7 +63,9 @@ export default function ConfirmacaoPage() {
   const [numero, setNumero] = useState<string>("");
   const [frete, setFrete] = useState(0);
   const [descontoPedido, setDescontoPedido] = useState(0);
-  const [liberado, setLiberado] = useState(false); // tinha estoque: já pode pagar
+  const [estadoCriado, setEstadoCriado] = useState<PedidoEstado | null>(null);
+  const [pagamentoPedido, setPagamentoPedido] = useState<FormaPagamento>("pix");
+  const liberado = estadoCriado === "aguardando_pagamento"; // Pix com estoque: já pode pagar
   const [confirmedItems, setConfirmedItems] = useState<CartLine[]>([]);
   const [confirmedSubtotal, setConfirmedSubtotal] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -94,10 +107,11 @@ export default function ConfirmacaoPage() {
     const numeroPedido = gerarNumero();
     const freteValor = checkoutData?.frete ?? 0;
 
-    let comEstoque = false;
+    const pagamento = checkoutData?.pagamento ?? "pix";
+    let estado: PedidoEstado = "em_negociacao";
     estoqueCobrePedido(itensPedido)
       .then((ok) => {
-        comEstoque = ok;
+        estado = estadoInicial(ok, pagamento);
         return criarPedido({
       numero: numeroPedido,
       clienteId: cliente.id,
@@ -109,11 +123,16 @@ export default function ConfirmacaoPage() {
       ...(cupom && desconto > 0 ? { desconto, cupom: cupom.codigo } : {}),
       endereco: checkoutData?.endereco ?? "",
       enderecoMudou: checkoutData?.enderecoMudou ?? false,
-    }, ok ? "aguardando_pagamento" : "em_negociacao");
+      retirada: checkoutData?.retirada ?? false,
+      pagamento,
+      ...(checkoutData?.trocoPara ? { trocoPara: checkoutData.trocoPara } : {}),
+      ...(checkoutData?.observacoes ? { observacoes: checkoutData.observacoes } : {}),
+    }, estado);
       })
       .then((id) => {
         setPedidoId(id);
-        setLiberado(comEstoque);
+        setEstadoCriado(estado);
+        setPagamentoPedido(pagamento);
         setNumero(numeroPedido);
         setFrete(freteValor);
         setDescontoPedido(cupom ? desconto : 0);
@@ -318,6 +337,10 @@ export default function ConfirmacaoPage() {
             <FieldLabel>Frete</FieldLabel>
             <Value>{frete > 0 ? brl(frete) : "Grátis"}</Value>
           </div>
+          <div>
+            <FieldLabel>Pagamento</FieldLabel>
+            <Value>{FORMA_PAGAMENTO_LABEL[pagamentoPedido]}</Value>
+          </div>
           {descontoPedido > 0 && (
             <div>
               <FieldLabel>Desconto do cupom</FieldLabel>
@@ -360,7 +383,7 @@ export default function ConfirmacaoPage() {
           >
             Status do Pedido
           </h3>
-          {(liberado ? STAGES : STAGES.map((st, i) => (i === 1 ? STAGE_CONFERENCIA : st))).map((st, i) => {
+          {STAGES.map((st, i) => (i !== 1 || liberado ? st : estadoCriado === "separacao" ? STAGE_SEPARACAO : STAGE_CONFERENCIA)).map((st, i) => {
             const color = st.state === "done" ? "#2E9222" : st.state === "current" ? "#FFB703" : "#CCCCCC";
             const iconColor = st.state === "pending" ? "#666666" : "#FFFFFF";
             return (

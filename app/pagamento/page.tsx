@@ -9,7 +9,7 @@ import { Steps } from "@/components/Steps";
 import { EASE_OUT, SecondaryButton } from "@/components/ui";
 import { brl } from "@/lib/store";
 import { usePagamento } from "@/lib/hooks";
-import { pagamentoBloqueado, pedidoTotal, subscribePedido } from "@/lib/pedidos";
+import { motivoBloqueio, pagamentoBloqueado, pedidoTotal, subscribePedido } from "@/lib/pedidos";
 import type { Pedido } from "@/lib/types";
 
 /** Screen 5 — Pagamento PIX. */
@@ -88,9 +88,7 @@ function Pagamento() {
     return (
       <Shell>
         <div style={{ padding: "120px 0", textAlign: "center", fontFamily: "var(--font-manrope), sans-serif", color: "#666666" }}>
-          {pedido.estado === "em_negociacao"
-            ? "A loja ainda está conferindo seu pedido. O pagamento via PIX é liberado logo depois."
-            : "Este pedido não está mais aguardando pagamento."}{" "}
+          {motivoBloqueio(pedido)}{" "}
           <Link href={`/pedidos/${pedido.id}`}>Ver pedido</Link>
         </div>
       </Shell>

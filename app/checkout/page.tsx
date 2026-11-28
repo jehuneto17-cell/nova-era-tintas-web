@@ -10,13 +10,15 @@ import { EASE_OUT, PrimaryButton } from "@/components/ui";
 import { brl, useStore } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { useFrete, useLoja } from "@/lib/hooks";
+import { FORMA_PAGAMENTO_LABEL } from "@/lib/pedidos";
+import type { FormaPagamento } from "@/lib/types";
 
 const PICKUP_COST = 0;
 
 /** Screen 4 — Checkout. */
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items, subtotal, cupom, desconto } = useStore();
+  const { items, subtotal, cupom, desconto, retirada } = useStore();
   const { cliente } = useAuth();
   const frete = useFrete();
   const loja = useLoja();
@@ -24,7 +26,10 @@ export default function CheckoutPage() {
   const enderecos = cliente?.enderecos ?? [];
   const principal = enderecos.find((e) => e.principal) ?? enderecos[0] ?? null;
 
-  const [shipKey, setShipKey] = useState<"entrega" | "pickup">("entrega");
+  const shipKey = retirada ? "pickup" : "entrega"; // escolhido nas abas do carrinho
+  const [pagamento, setPagamento] = useState<FormaPagamento>("pix");
+  const [troco, setTroco] = useState("");
+  const [observacoes, setObservacoes] = useState("");
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -36,7 +41,9 @@ export default function CheckoutPage() {
   const total = subtotal - desconto + shipCost;
 
   const selectedAddress = enderecos.find((e) => e.id === addressId) ?? null;
-  const canSubmit = items.length > 0 && (shipKey === "pickup" || !!selectedAddress) && !submitting;
+  const trocoPara = pagamento === "dinheiro" && troco.trim() ? Number(troco.replace(/\./g, "").replace(",", ".")) : undefined;
+  const trocoInvalido = trocoPara !== undefined && (!Number.isFinite(trocoPara) || trocoPara <= total);
+  const canSubmit = items.length > 0 && (shipKey === "pickup" || !!selectedAddress) && !trocoInvalido && !submitting;
 
   function submit() {
     if (!canSubmit) return;
@@ -48,7 +55,15 @@ export default function CheckoutPage() {
     try {
       sessionStorage.setItem(
         "net_checkout",
-        JSON.stringify({ endereco: enderecoTexto, frete: shipCost, enderecoMudou: false }),
+        JSON.stringify({
+          endereco: enderecoTexto,
+          frete: shipCost,
+          enderecoMudou: false,
+          retirada,
+          pagamento,
+          trocoPara,
+          observacoes: observacoes.trim() || undefined,
+        }),
       );
     } catch {
       // sessionStorage indisponível — segue mesmo assim
@@ -88,8 +103,14 @@ export default function CheckoutPage() {
               color: "#012418",
             }}
           >
-            Endereço de Entrega
+            {retirada ? "Retirada na Loja" : "Endereço de Entrega"}
           </h2>
+          {retirada && (
+            <p style={{ ...ROTULO, margin: "0 0 32px", fontSize: 13 }}>
+              Retire em {[loja?.nome, loja?.endereco, loja?.cidade].filter(Boolean).join(", ") || "nossa loja"}.{" "}
+              <Link href="/carrinho">Trocar para entrega</Link>
+            </p>
+          )}
 
           {shipKey === "entrega" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 32 }}>
@@ -189,114 +210,45 @@ export default function CheckoutPage() {
             </div>
           )}
 
-          <h3
-            style={{
-              margin: "0 0 16px",
-              fontFamily: "var(--font-archivo), sans-serif",
-              fontWeight: 700,
-              fontSize: 16,
-              color: "#012418",
-            }}
-          >
-            Método de Entrega
-          </h3>
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 32 }}>
-            {(
-              [
-                {
-                  key: "entrega" as const,
-                  label: "Entrega",
-                  info:
-                    subtotal >= freteGratisAcima
-                      ? "Grátis acima do valor mínimo"
-                      : freteValor > 0
-                        ? "Frete calculado no endereço selecionado"
-                        : "Grátis",
-                  cost: subtotal >= freteGratisAcima ? 0 : freteValor,
-                },
-                {
-                  key: "pickup" as const,
-                  label: "Retirada na Loja",
-                  info: `Buscar em ${loja?.cidade ?? loja?.nome ?? "nossa loja"}`,
-                  cost: PICKUP_COST,
-                },
-              ]
-            ).map((opt) => {
-              const on = opt.key === shipKey;
-              return (
-                <motion.button
-                  key={opt.key}
-                  onClick={() => setShipKey(opt.key)}
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.99 }}
-                  transition={{ duration: 0.2, ease: EASE_OUT }}
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    padding: "12px 16px",
-                    border: on ? "2px solid #2E9222" : "1px solid #E5E5E5",
-                    background: on ? "#F3FBF4" : "#FFFFFF",
-                    borderRadius: 8,
-                    cursor: "pointer",
-                    transition: "all 200ms var(--ease-out)",
-                    textAlign: "left",
-                    width: "100%",
-                    gap: 12,
-                  }}
-                >
-                  <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                    <span
-                      style={{
-                        width: 20,
-                        height: 20,
-                        borderRadius: "50%",
-                        border: `2px solid ${on ? "#2E9222" : "#E5E5E5"}`,
-                        background: on ? "#2E9222" : "#FFFFFF",
-                        flex: "none",
-                        boxShadow: on ? "inset 0 0 0 3px #FFFFFF" : "none",
-                        transition: "all 200ms var(--ease-out)",
-                        display: "block",
-                      }}
-                    />
-                    <span>
-                      <span
-                        style={{
-                          display: "block",
-                          fontFamily: "var(--font-manrope), sans-serif",
-                          fontWeight: 600,
-                          fontSize: 13,
-                          color: "#012418",
-                        }}
-                      >
-                        {opt.label}
-                      </span>
-                      <span
-                        style={{
-                          display: "block",
-                          fontFamily: "var(--font-manrope), sans-serif",
-                          fontSize: 12,
-                          color: "#999999",
-                        }}
-                      >
-                        {opt.info}
-                      </span>
-                    </span>
-                  </span>
-                  <span
-                    style={{
-                      fontFamily: "var(--font-manrope), sans-serif",
-                      fontWeight: 600,
-                      fontSize: 12,
-                      color: opt.cost > 0 ? "#E63946" : "#2E9222",
-                    }}
-                  >
-                    {opt.cost > 0 ? brl(opt.cost) : "Grátis"}
-                  </span>
-                </motion.button>
-              );
-            })}
+          <h3 style={TITULO}>{retirada ? "Pagar na retirada" : "Pagar na entrega"}</h3>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 24 }}>
+            {(["dinheiro", "credito", "debito"] as const).map((f) => (
+              <Opcao key={f} on={pagamento === f} onClick={() => setPagamento(f)} label={FORMA_PAGAMENTO_LABEL[f]} />
+            ))}
           </div>
+
+          <h3 style={TITULO}>Pagar agora</h3>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 24 }}>
+            <Opcao on={pagamento === "pix"} onClick={() => setPagamento("pix")} label="Pix" info="Você envia o comprovante pelo site" />
+          </div>
+
+          {pagamento === "dinheiro" && (
+            <label style={{ display: "block", marginBottom: 20 }}>
+              <span style={ROTULO}>Troco para quanto? (opcional)</span>
+              <input
+                inputMode="decimal"
+                placeholder="Ex.: 100,00"
+                value={troco}
+                onChange={(e) => setTroco(e.target.value)}
+                style={{ ...CAMPO, borderColor: trocoInvalido ? "#E63946" : "#E5E5E5" }}
+              />
+              {trocoInvalido && (
+                <span style={{ ...ROTULO, color: "#E63946", marginTop: 6 }}>O valor precisa ser maior que o total ({brl(total)}).</span>
+              )}
+            </label>
+          )}
+
+          <label style={{ display: "block", marginBottom: 32 }}>
+            <span style={ROTULO}>Observações (opcional)</span>
+            <textarea
+              rows={3}
+              maxLength={500}
+              placeholder="Alguma observação para o pedido?"
+              value={observacoes}
+              onChange={(e) => setObservacoes(e.target.value)}
+              style={{ ...CAMPO, resize: "vertical" }}
+            />
+          </label>
         </div>
 
         <aside
@@ -424,7 +376,7 @@ export default function CheckoutPage() {
 
           <div style={{ marginTop: 16 }}>
             <PrimaryButton onClick={submit} loading={submitting} disabled={!canSubmit}>
-              {submitting ? "Processando..." : "Continuar para Pagamento"}
+              {submitting ? "Processando..." : pagamento === "pix" ? "Continuar para Pagamento" : "Fazer Pedido"}
             </PrimaryButton>
           </div>
           <Link
@@ -480,5 +432,78 @@ function Row({
         {value}
       </span>
     </div>
+  );
+}
+
+const TITULO: React.CSSProperties = {
+  margin: "0 0 16px",
+  fontFamily: "var(--font-archivo), sans-serif",
+  fontWeight: 700,
+  fontSize: 16,
+  color: "#012418",
+};
+const ROTULO: React.CSSProperties = {
+  display: "block",
+  marginBottom: 8,
+  fontFamily: "var(--font-manrope), sans-serif",
+  fontWeight: 600,
+  fontSize: 12,
+  color: "#012418",
+};
+const CAMPO: React.CSSProperties = {
+  width: "100%",
+  boxSizing: "border-box",
+  padding: "12px 14px",
+  border: "1px solid #E5E5E5",
+  borderRadius: 8,
+  fontFamily: "var(--font-manrope), sans-serif",
+  fontSize: 14,
+  color: "#012418",
+  background: "#FFFFFF",
+};
+
+function Opcao({ on, onClick, label, info }: { on: boolean; onClick: () => void; label: string; info?: string }) {
+  return (
+    <motion.button
+      type="button"
+      role="radio"
+      aria-checked={on}
+      onClick={onClick}
+      whileHover={{ scale: 1.01 }}
+      whileTap={{ scale: 0.99 }}
+      transition={{ duration: 0.2, ease: EASE_OUT }}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        padding: "12px 16px",
+        border: on ? "2px solid #2E9222" : "1px solid #E5E5E5",
+        background: on ? "#F3FBF4" : "#FFFFFF",
+        borderRadius: 8,
+        cursor: "pointer",
+        textAlign: "left",
+        width: "100%",
+        gap: 12,
+      }}
+    >
+      <span
+        style={{
+          width: 20,
+          height: 20,
+          borderRadius: "50%",
+          border: `2px solid ${on ? "#2E9222" : "#E5E5E5"}`,
+          background: on ? "#2E9222" : "#FFFFFF",
+          flex: "none",
+          boxShadow: on ? "inset 0 0 0 3px #FFFFFF" : "none",
+        }}
+      />
+      <span>
+        <span style={{ display: "block", fontFamily: "var(--font-manrope), sans-serif", fontWeight: 600, fontSize: 13, color: "#012418" }}>
+          {label}
+        </span>
+        {info && (
+          <span style={{ display: "block", fontFamily: "var(--font-manrope), sans-serif", fontSize: 12, color: "#999999" }}>{info}</span>
+        )}
+      </span>
+    </motion.button>
   );
 }

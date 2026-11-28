@@ -21,6 +21,8 @@ type StoreValue = {
   cartCount: number;
   subtotal: number;
   favorites: string[];
+  retirada: boolean; // aba Entrega/Retirar do carrinho
+  setRetirada: (v: boolean) => void;
   cupom: Cupom | null;
   desconto: number;
   setCupom: (cupom: Cupom | null) => void;
@@ -42,6 +44,7 @@ function lineKey(produtoId: string, variacao: string) {
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartLine[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
+  const [retirada, setRetirada] = useState(false);
   const [cupom, setCupom] = useState<Cupom | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
@@ -86,6 +89,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       cartCount,
       subtotal,
       favorites,
+      retirada,
+      setRetirada,
       cupom,
       desconto: descontoDoCupom(cupom, subtotal),
       setCupom,
@@ -123,7 +128,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           prev.includes(produtoId) ? prev.filter((id) => id !== produtoId) : [...prev, produtoId],
         ),
     };
-  }, [items, favorites, cupom]);
+  }, [items, favorites, cupom, retirada]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

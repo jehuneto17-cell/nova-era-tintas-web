@@ -15,7 +15,7 @@ import { otimizar } from "@/lib/cloudinary";
 /** Screen 3 — Carrinho. */
 export default function CarrinhoPage() {
   const router = useRouter();
-  const { items, setQty, removeItem, resetCart, subtotal, cupom: coupon, setCupom: setCoupon, desconto: discount } = useStore();
+  const { items, setQty, removeItem, resetCart, subtotal, cupom: coupon, setCupom: setCoupon, desconto: discount, retirada, setRetirada } = useStore();
   const [couponInput, setCouponInput] = useState("");
   const [couponFocused, setCouponFocused] = useState(false);
   const [couponError, setCouponError] = useState(false);
@@ -96,6 +96,33 @@ export default function CarrinhoPage() {
       ) : (
         <div className="cart-split">
           <div>
+            <div role="tablist" aria-label="Como receber" style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+              {[
+                { label: "Entrega", on: !retirada, value: false },
+                { label: "Retirar na loja", on: retirada, value: true },
+              ].map((t) => (
+                <button
+                  key={t.label}
+                  type="button"
+                  role="tab"
+                  aria-selected={t.on}
+                  onClick={() => setRetirada(t.value)}
+                  style={{
+                    padding: "8px 18px",
+                    borderRadius: 999,
+                    border: t.on ? "2px solid #2E9222" : "1px solid #E5E5E5",
+                    background: t.on ? "#2E9222" : "#FFFFFF",
+                    color: t.on ? "#FFFFFF" : "#012418",
+                    fontFamily: "var(--font-manrope), sans-serif",
+                    fontWeight: 600,
+                    fontSize: 13,
+                    cursor: "pointer",
+                  }}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
             <div
               className="cart-row cart-head"
               style={{

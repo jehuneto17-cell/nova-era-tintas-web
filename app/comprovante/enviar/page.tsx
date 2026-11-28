@@ -8,7 +8,7 @@ import Image from "next/image";
 import { Shell } from "@/components/Shell";
 import { Modal } from "@/components/Modal";
 import { EASE_OUT, Spinner } from "@/components/ui";
-import { subscribePedido, enviarComprovante, pedidoTotal, pagamentoBloqueado } from "@/lib/pedidos";
+import { subscribePedido, enviarComprovante, pedidoTotal, pagamentoBloqueado, motivoBloqueio } from "@/lib/pedidos";
 import { useAuth } from "@/lib/auth";
 import { brl } from "@/lib/store";
 import { uploadImage } from "@/lib/cloudinary";
@@ -125,9 +125,7 @@ function EnviarComprovante() {
     return (
       <Shell>
         <div style={{ padding: "120px 0", textAlign: "center", fontFamily: "var(--font-manrope), sans-serif", color: "#666666" }}>
-          {pedido.estado === "em_negociacao"
-            ? "A loja ainda está conferindo seu pedido. Você poderá enviar o comprovante depois que o pagamento for liberado."
-            : "Este pedido não está mais aguardando pagamento."}{" "}
+          {motivoBloqueio(pedido)}{" "}
           <Link href={`/pedidos/${pedido.id}`}>Ver pedido</Link>
         </div>
       </Shell>

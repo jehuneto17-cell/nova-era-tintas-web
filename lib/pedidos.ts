@@ -12,7 +12,7 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase";
 import { getProduto } from "./produtos";
-import type { Pedido, PedidoEstado, PedidoItem } from "./types";
+import type { FormaPagamento, Pedido, PedidoEstado, PedidoItem } from "./types";
 
 function toPedido(id: string, data: Record<string, unknown>): Pedido {
   return {
@@ -34,6 +34,10 @@ function toPedido(id: string, data: Record<string, unknown>): Pedido {
     comprovanteEnviadoEm: data.comprovanteEnviadoEm as string | undefined,
     valorComprovante: data.valorComprovante as number | undefined,
     ultimaRecusa: data.ultimaRecusa as Pedido["ultimaRecusa"],
+    pagamento: data.pagamento as FormaPagamento | undefined,
+    trocoPara: data.trocoPara as number | undefined,
+    observacoes: data.observacoes as string | undefined,
+    retirada: data.retirada as boolean | undefined,
   };
 }
 
@@ -72,6 +76,10 @@ export interface NovoPedidoInput {
   cupom?: string;
   endereco: string;
   enderecoMudou: boolean;
+  pagamento: FormaPagamento;
+  trocoPara?: number;
+  observacoes?: string;
+  retirada: boolean;
 }
 
 /** Total a pagar: itens + frete - desconto do cupom. */
@@ -160,5 +168,29 @@ export async function cancelarPedido(pedidoId: string, quem: string): Promise<vo
 
 /** Pedido ainda não liberado pela loja (ou encerrado): não pode pagar nem mandar comprovante. */
 export function pagamentoBloqueado(p: Pedido): boolean {
+  if ((p.pagamento ?? "pix") !== "pix") return true; // paga na entrega/retirada
   return p.estado === "em_negociacao" || p.estado === "cancelado" || p.estado === "expirado";
+}
+
+export const FORMA_PAGAMENTO_LABEL: Record<FormaPagamento, string> = {
+  pix: "Pix",
+  dinheiro: "Dinheiro",
+  credito: "Cartão de crédito (maquininha)",
+  debito: "Cartão de débito (maquininha)",
+};
+
+/**
+ * Estado com que o pedido nasce. Sem estoque: a loja confere ("em_negociacao").
+ * Com estoque: Pix vai para o pagamento; dinheiro/cartão (paga na entrega/retirada) já vai para separação.
+ */
+export function estadoInicial(comEstoque: boolean, pagamento: FormaPagamento): PedidoEstado {
+  if (!comEstoque) return "em_negociacao";
+  return pagamento === "pix" ? "aguardando_pagamento" : "separacao";
+}
+
+/** Por que o PIX/comprovante está bloqueado (texto para o cliente). */
+export function motivoBloqueio(p: Pedido): string {
+  if ((p.pagamento ?? "pix") !== "pix") return "Este pedido é pago na entrega ou na retirada, não precisa de PIX.";
+  if (p.estado === "em_negociacao") return "A loja está conferindo seu pedido. O pagamento via PIX é liberado logo depois.";
+  return "Este pedido não está mais aguardando pagamento.";
 }
