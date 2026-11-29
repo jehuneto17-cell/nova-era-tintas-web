@@ -13,6 +13,7 @@ import { useWhatsapp } from "@/lib/hooks";
 import { useAuth } from "@/lib/auth";
 import { brl } from "@/lib/store";
 import type { Pedido } from "@/lib/types";
+import { rotuloVariacao } from "@/lib/mappers";
 
 /** Screen 17 — Pedido em Negociação. */
 export default function NegociacaoPage() {
@@ -240,7 +241,7 @@ function Negociacao() {
                         color: "#999999",
                       }}
                     >
-                      {it.variacao}
+                      {rotuloVariacao(it.variacao)}
                     </span>
                     <span
                       style={{

@@ -11,6 +11,7 @@ import { EASE_OUT, PrimaryButton, QtyStepper, SecondaryButton } from "@/componen
 import { brl, useStore, type CartLine } from "@/lib/store";
 import { buscarCupomValido } from "@/lib/cupons";
 import { otimizar } from "@/lib/cloudinary";
+import { rotuloVariacao } from "@/lib/mappers";
 
 /** Screen 3 — Carrinho. */
 export default function CarrinhoPage() {
@@ -498,7 +499,7 @@ function CartRow({
             {line.title}
           </span>
           <span style={{ fontFamily: "var(--font-manrope), sans-serif", fontSize: 11, color: "#999999" }}>
-            {line.specs}
+            {rotuloVariacao(line.variacao)}
           </span>
           <Link
             href={`/produto/${line.produtoId}`}

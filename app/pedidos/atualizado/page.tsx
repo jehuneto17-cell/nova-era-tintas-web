@@ -10,6 +10,7 @@ import { EASE_OUT } from "@/components/ui";
 import { subscribePedido } from "@/lib/pedidos";
 import { brl } from "@/lib/store";
 import type { Pedido, PedidoEstado, PedidoItem } from "@/lib/types";
+import { rotuloVariacao } from "@/lib/mappers";
 
 const ESTADO_LABEL: Record<PedidoEstado, string> = {
   em_negociacao: "Em Negociação",
@@ -265,7 +266,7 @@ function Atualizado() {
                       {item.nome}
                     </span>
                     <span style={{ fontFamily: "var(--font-manrope), sans-serif", fontSize: 12, color: "#999999" }}>
-                      {item.variacao}
+                      {rotuloVariacao(item.variacao)}
                     </span>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                       <span style={{ fontFamily: "var(--font-manrope), sans-serif", fontSize: 12, color: "#012418" }}>
@@ -326,7 +327,7 @@ function Atualizado() {
                       {it.nome}
                     </span>
                     <span style={{ fontFamily: "var(--font-manrope), sans-serif", fontSize: 12, color: "#999999" }}>
-                      {it.variacao}
+                      {rotuloVariacao(it.variacao)}
                     </span>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                       <span style={{ fontFamily: "var(--font-manrope), sans-serif", fontSize: 12, color: "#012418", textDecoration: "line-through" }}>

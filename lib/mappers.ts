@@ -56,3 +56,11 @@ export function toCartLine(produto: Produto): Omit<CartLine, "qty"> | null {
     shotUrl: capaUrl(produto),
   };
 }
+
+/** Texto da variação para o cliente: "Cor|Volume" vira "Cor: X | Volume: Y"; produto tipo item mostra só a opção. */
+export function rotuloVariacao(chave: string) {
+  const [cor, volume = ""] = chave.split("|");
+  if (cor === "__item__") return volume;
+  if (cor === "__todas__") return `Qualquer cor | Volume: ${volume}`;
+  return `Cor: ${cor} | Volume: ${volume}`;
+}

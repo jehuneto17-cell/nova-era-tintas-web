@@ -15,6 +15,7 @@ import { useWhatsapp } from "@/lib/hooks";
 import { brl } from "@/lib/store";
 import type { Pedido, PedidoEstado } from "@/lib/types";
 import { otimizar } from "@/lib/cloudinary";
+import { rotuloVariacao } from "@/lib/mappers";
 
 const ESTADO_LABEL: Record<PedidoEstado, string> = {
   em_negociacao: "Em Negociação",
@@ -475,7 +476,7 @@ export default function PedidoDetalhePage() {
                           color: "#999999",
                         }}
                       >
-                        {it.variacao}
+                        {rotuloVariacao(it.variacao)}
                       </span>
                       <span
                         style={{

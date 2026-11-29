@@ -14,6 +14,7 @@ import { criarPedido, estadoInicial, estoqueCobrePedido, FORMA_PAGAMENTO_LABEL }
 import { registrarUsoCupom } from "@/lib/cupons";
 import type { FormaPagamento, PedidoEstado, PedidoItem } from "@/lib/types";
 import { otimizar } from "@/lib/cloudinary";
+import { rotuloVariacao } from "@/lib/mappers";
 
 const STAGES: { title: string; desc: string; state: "done" | "current" | "pending"; ic: IconName }[] = [
   { title: "Pedido Recebido", desc: "Agora", state: "done", ic: "check" },
@@ -481,7 +482,7 @@ export default function ConfirmacaoPage() {
                 <div
                   style={{ fontFamily: "var(--font-manrope), sans-serif", fontSize: 11, color: "#999999", marginBottom: 8 }}
                 >
-                  {it.specs}
+                  {rotuloVariacao(it.variacao)}
                 </div>
                 <div
                   style={{
