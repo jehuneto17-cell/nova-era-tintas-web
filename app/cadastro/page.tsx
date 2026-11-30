@@ -25,7 +25,7 @@ function passwordStrength(pw: string) {
 /** Screen 12 — Cadastro. */
 export default function CadastroPage() {
   const router = useRouter();
-  const { user, loading: authLoading, cadastrar, loginComGoogle, loginComApple } = useAuth();
+  const { user, loading: authLoading, cadastrar, loginComGoogle } = useAuth();
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [telefone, setTelefone] = useState("");
@@ -175,7 +175,6 @@ export default function CadastroPage() {
 
         <SocialAuthButtons
           onGoogle={() => submitSocial(loginComGoogle)}
-          onApple={() => submitSocial(loginComApple)}
           disabled={socialLoading}
         />
         <AuthDivider />

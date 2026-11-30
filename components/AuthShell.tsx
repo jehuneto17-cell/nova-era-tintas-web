@@ -87,14 +87,12 @@ export function Toast({ message, tone = "error" }: { message: string; tone?: "er
   );
 }
 
-/** Google + Apple buttons, side by side, matching the mobile app's social login row. */
+/** Social login row (Google only; Apple needs a paid Apple Developer account). */
 export function SocialAuthButtons({
   onGoogle,
-  onApple,
   disabled,
 }: {
   onGoogle: () => void;
-  onApple: () => void;
   disabled?: boolean;
 }) {
   return (
@@ -119,12 +117,6 @@ export function SocialAuthButtons({
           />
         </svg>
         <span>Google</span>
-      </SocialButton>
-      <SocialButton onClick={onApple} disabled={disabled} label="Apple">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="#012418">
-          <path d="M16.365 1.43c0 1.14-.462 2.24-1.21 3.05-.83.9-2.16 1.6-3.27 1.51-.14-1.1.46-2.26 1.19-3.02.83-.87 2.24-1.53 3.29-1.54zm3.34 15.13c-.42.98-.62 1.42-1.16 2.28-.75 1.2-1.81 2.7-3.12 2.71-1.17.01-1.47-.76-3.05-.75-1.58 0-1.92.76-3.09.74-1.31-.02-2.31-1.36-3.06-2.56C4.05 16.32 3.5 12.6 5 10.05c.9-1.5 2.42-2.44 4.08-2.46 1.35-.02 2.14.9 3.24.9 1.1 0 1.68-.9 3.24-.87.68.03 2.6.28 3.83 2.1-.1.06-2.28 1.34-2.26 3.97.03 3.14 2.75 4.19 2.78 4.2-.02.06-.42 1.5-1.19 2.63z" />
-        </svg>
-        <span>Apple</span>
       </SocialButton>
     </div>
   );

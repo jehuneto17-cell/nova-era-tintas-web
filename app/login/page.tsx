@@ -28,7 +28,7 @@ function friendlyError(err: unknown): string {
 /** Screen 11 — Login. */
 export default function LoginPage() {
   const router = useRouter();
-  const { user, loading: authLoading, login, loginComGoogle, loginComApple } = useAuth();
+  const { user, loading: authLoading, login, loginComGoogle } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [emailTouched, setEmailTouched] = useState(false);
@@ -125,7 +125,6 @@ export default function LoginPage() {
 
         <SocialAuthButtons
           onGoogle={() => submitSocial(loginComGoogle)}
-          onApple={() => submitSocial(loginComApple)}
           disabled={socialLoading}
         />
         <AuthDivider />
