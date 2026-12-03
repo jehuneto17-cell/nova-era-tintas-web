@@ -13,6 +13,7 @@ import {
 import { db } from "./firebase";
 import { getProduto } from "./produtos";
 import type { FormaPagamento, Pedido, PedidoEstado, PedidoItem } from "./types";
+import { rotuloVariacao } from "./mappers";
 
 function toPedido(id: string, data: Record<string, unknown>): Pedido {
   return {
@@ -193,4 +194,47 @@ export function motivoBloqueio(p: Pedido): string {
   if ((p.pagamento ?? "pix") !== "pix") return "Este pedido é pago na entrega ou na retirada, não precisa de PIX.";
   if (p.estado === "em_negociacao") return "A loja está conferindo seu pedido. O pagamento via PIX é liberado logo depois.";
   return "Este pedido não está mais aguardando pagamento.";
+}
+
+const reais = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/** Link wa.me da loja. O número do painel vem com espaços/hífen e às vezes sem o 55. */
+export function linkWhatsappLoja(numero: string, texto: string): string {
+  const d = numero.replace(/\D/g, "");
+  return `https://wa.me/${d.length <= 11 ? `55${d}` : d}?text=${encodeURIComponent(texto)}`;
+}
+
+/** Mensagem do pedido para o dono (formatação do WhatsApp: *negrito*). */
+export function mensagemPedidoWhatsapp(p: {
+  numero: string;
+  cliente: string;
+  telefone?: string;
+  itens: PedidoItem[];
+  frete: number;
+  desconto?: number;
+  cupom?: string;
+  endereco: string;
+  retirada?: boolean;
+  pagamento: FormaPagamento;
+  trocoPara?: number;
+  observacoes?: string;
+}): string {
+  const subtotal = p.itens.reduce((s, i) => s + i.preco * i.qtd, 0);
+  const total = subtotal + p.frete - (p.desconto ?? 0);
+  return [
+    `*Novo pedido ${p.numero}*`,
+    `Cliente: ${p.cliente}${p.telefone ? ` (${p.telefone})` : ""}`,
+    "",
+    "*Itens*",
+    ...p.itens.map((i) => `• ${i.qtd}x ${i.nome} (${rotuloVariacao(i.variacao)}) - ${reais(i.preco * i.qtd)}`),
+    "",
+    `Subtotal: ${reais(subtotal)}`,
+    `Frete: ${p.frete > 0 ? reais(p.frete) : "Grátis"}`,
+    ...(p.desconto ? [`Desconto${p.cupom ? ` (${p.cupom})` : ""}: -${reais(p.desconto)}`] : []),
+    `*Total: ${reais(total)}*`,
+    "",
+    `Pagamento: ${FORMA_PAGAMENTO_LABEL[p.pagamento]}${p.trocoPara ? ` (troco para ${reais(p.trocoPara)})` : ""}`,
+    ...(p.endereco ? [`${p.retirada ? "Retirar em" : "Entregar em"}: ${p.endereco}`] : []),
+    ...(p.observacoes ? [`Obs: ${p.observacoes}`] : []),
+  ].join("\n");
 }
